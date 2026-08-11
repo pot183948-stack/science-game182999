@@ -1,0 +1,998 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>AR Science Game: Animal Life Cycles & Ecosystem Science</title>
+    
+    <!-- Tailwind CSS (CDN) -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Google Fonts: Prompt for Thai language -->
+    <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    
+    <!-- Tone.js for Web Audio Synthesis -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: { prompt: ['Prompt', 'sans-serif'] },
+                    animation: {
+                        'pulse-fast': 'pulse 1s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+                        'bounce-slow': 'bounce 2.5s infinite',
+                        'spin-slow': 'spin 4s linear infinite',
+                        'float': 'float 3s ease-in-out infinite',
+                    },
+                    keyframes: {
+                        float: {
+                            '0%, 100%': { transform: 'translateY(0px)' },
+                            '50%': { transform: 'translateY(-8px)' },
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        body, html {
+            margin: 0; padding: 0;
+            width: 100%; height: 100%;
+            overflow: hidden;
+            font-family: 'Prompt', sans-serif;
+            background-color: #0f172a; /* Dark Slate Fallback */
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        
+        /* Camera Feed Viewport */
+        #cameraFeed {
+            position: absolute;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            object-fit: cover;
+            z-index: 1;
+            transform: scaleX(1); 
+        }
+
+        /* Particle Overlay Canvas */
+        #arCanvas {
+            position: absolute;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            z-index: 10;
+            pointer-events: none;
+        }
+
+        /* Interactive UI Layer */
+        #uiLayer {
+            position: absolute;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            z-index: 20;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* Glassmorphism Styles */
+        .glass {
+            background: rgba(255, 255, 255, 0.12);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 255, 255, 0.25);
+            box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
+        }
+        
+        .glass-dark {
+            background: rgba(15, 23, 42, 0.65);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+        }
+
+        .glass-card {
+            background: rgba(30, 41, 59, 0.75);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+        }
+
+        .hidden-screen { display: none !important; }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: rgba(0,0,0,0.1); }
+        ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.3); border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,0.5); }
+    </style>
+</head>
+<body class="text-white">
+
+    <!-- 1. Background Live AR Camera Feed -->
+    <video id="cameraFeed" autoplay playsinline muted></video>
+    
+    <!-- 2. AR Visual FX Canvas Layer -->
+    <canvas id="arCanvas"></canvas>
+    
+    <!-- 3. Main Interactive Application UI Layer -->
+    <div id="uiLayer">
+        
+        <!-- SCREEN A: Start Menu & Perms -->
+        <div id="startScreen" class="flex flex-col items-center justify-center w-full h-full p-6 text-center z-30 relative bg-slate-950/70 backdrop-blur-md transition-all duration-500">
+            <div class="glass p-8 md:p-10 rounded-3xl max-w-xl w-full border border-cyan-400/30 shadow-[0_0_50px_rgba(34,211,238,0.2)]">
+                <div class="text-6xl mb-4 animate-bounce-slow">🧬🌱</div>
+                <h1 class="text-3xl md:text-5xl font-extrabold mb-2 text-transparent bg-clip-text bg-gradient-to-r from-cyan-300 via-emerald-300 to-yellow-300">
+                    WebAR Science Lab
+                </h1>
+                <h2 class="text-lg md:text-2xl font-bold mb-4 text-cyan-100">วัฏจักรชีวิตสัตว์ & นิเวศวิทยาเชิงลึก</h2>
+                <p class="text-xs md:text-sm mb-6 text-slate-200 leading-relaxed font-light">
+                    เรียนรู้วัฏจักรชีวิตสัตว์ 5 สายพันธุ์ พร้อมสำรวจโครงสร้างชีววิทยา <br>
+                    ผ่านกล้อง AR และสั่งการด้วยเสียงพูดภาษาไทย (Voice AI)
+                </p>
+                <div class="flex flex-wrap justify-center gap-2 mb-8 text-xs text-yellow-300 bg-yellow-950/40 py-2.5 px-4 rounded-xl border border-yellow-500/30">
+                    <span>🎙️ รองรับคำสั่งเสียง</span> • <span>🔊 เสียงอ่านบทเรียน AI</span> • <span>📸 กล้องจำลอง AR</span>
+                </div>
+                <button id="btnStartGame" class="w-full py-4 rounded-2xl font-bold text-lg md:text-xl bg-gradient-to-r from-cyan-500 via-blue-600 to-emerald-500 hover:from-cyan-400 hover:to-emerald-400 shadow-[0_0_25px_rgba(6,182,212,0.5)] transition-all transform hover:scale-105 active:scale-95">
+                    🚀 เริ่มการสำรวจ (Start Science Lab)
+                </button>
+            </div>
+        </div>
+
+        <!-- SCREEN B: Main Game Viewport HUD -->
+        <div id="gameScreen" class="hidden-screen flex flex-col w-full h-full justify-between p-3 md:p-6 z-30 relative">
+            
+            <!-- Top HUD Header -->
+            <div class="flex justify-between items-start gap-2">
+                <div class="glass-dark px-4 py-2.5 rounded-2xl border-l-4 border-l-cyan-400 flex items-center gap-3">
+                    <span id="uiAnimalIcon" class="text-3xl animate-float">🐔</span>
+                    <div>
+                        <div class="text-xs text-slate-300">ด่านที่ <span id="uiLevelNum" class="font-bold text-cyan-300">1/7</span></div>
+                        <div class="font-extrabold text-base md:text-xl text-white" id="uiAnimalName">ไก่</div>
+                    </div>
+                </div>
+                
+                <div class="flex items-center gap-2">
+                    <button id="btnToggleAudio" title="เปิด/ปิดเสียง BGM" class="glass-dark p-3 rounded-2xl hover:bg-white/20 transition-all text-xl w-12 h-12 flex items-center justify-center">
+                        🔊
+                    </button>
+                    <div class="glass-dark px-4 py-2 rounded-2xl text-right min-w-[120px]">
+                        <div class="text-[11px] text-slate-300">เวลา: <span id="uiTimer" class="font-mono text-cyan-300">00:00</span></div>
+                        <div class="font-black text-base md:text-lg text-yellow-400">Score: <span id="uiScore">0</span></div>
+                        <div id="uiCombo" class="text-[10px] text-orange-400 font-bold opacity-0 transition-opacity">Combo x1!</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Center Interactive Gameplay Area -->
+            <div class="flex flex-col items-center justify-center flex-1 my-2">
+                
+                <!-- Scientific Hint Card -->
+                <div class="glass px-5 py-3 rounded-2xl mb-4 text-center animate-float max-w-xl w-full border border-yellow-400/40 shadow-lg">
+                    <div class="text-xs text-yellow-300 font-bold mb-0.5 flex items-center justify-center gap-1">
+                        <span>💡 คำใบ้ทางชีววิทยา:</span>
+                    </div>
+                    <span id="uiHint" class="text-xs md:text-sm text-white font-medium">...</span>
+                </div>
+
+                <!-- Life Cycle Slots Container -->
+                <div id="sequenceContainer" class="flex flex-wrap justify-center items-center gap-2 md:gap-4 w-full max-w-4xl py-2">
+                    <!-- Dynamic slots injected here via JS -->
+                </div>
+                
+                <!-- Feedback Toast -->
+                <div id="feedbackText" class="mt-4 text-lg md:text-2xl font-extrabold opacity-0 transition-all duration-300 drop-shadow-[0_2px_10px_rgba(0,0,0,0.8)] px-4 py-1.5 rounded-full glass-dark">
+                    ยอดเยี่ยม!
+                </div>
+            </div>
+
+            <!-- Bottom Control HUD (Voice Status & Touch Buttons) -->
+            <div class="flex flex-col items-center gap-2">
+                <!-- Voice Mic Status Indicator -->
+                <div class="flex items-center gap-2.5 glass-dark px-4 py-2 rounded-full cursor-pointer hover:bg-slate-800/80 transition-all" id="micStatusContainer" title="คลิกเพื่อรีสตาร์ทไมโครโฟน">
+                    <div id="micIndicator" class="w-3.5 h-3.5 rounded-full bg-red-500"></div>
+                    <span id="micStatusText" class="text-xs md:text-sm font-semibold text-slate-200">กำลังรอเสียงตอบ...</span>
+                </div>
+
+                <!-- Touch / Click Fallback Button Bar -->
+                <div class="w-full max-w-2xl glass p-3 rounded-2xl border-t border-cyan-400/30">
+                    <div class="text-[11px] text-center text-cyan-200 mb-2 font-light">แตะเลือกระยะถัดไปตามลำดับวัฏจักรชีวิต (สำหรับจอสัมผัส/เมาส์)</div>
+                    <div id="fallbackButtons" class="flex flex-wrap justify-center gap-2 max-h-28 overflow-y-auto">
+                        <!-- Dynamic buttons injected here -->
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- SCREEN C: Enhanced Scientific Knowledge & Trivia Screen -->
+        <div id="triviaScreen" class="hidden-screen flex flex-col items-center justify-center w-full h-full p-4 md:p-6 text-center z-40 relative bg-slate-950/80 backdrop-blur-xl transition-opacity duration-500 overflow-y-auto">
+            <div class="glass p-5 md:p-8 rounded-3xl max-w-2xl w-full border border-emerald-400/40 shadow-[0_0_40px_rgba(52,211,153,0.25)] flex flex-col my-auto max-h-[90vh]">
+                
+                <!-- Header Info -->
+                <div class="flex items-center justify-between border-b border-white/10 pb-3 mb-3">
+                    <div class="flex items-center gap-3 text-left">
+                        <span class="text-4xl md:text-5xl animate-bounce-slow" id="triviaIcon">🐓</span>
+                        <div>
+                            <span class="text-xs text-emerald-400 font-bold uppercase tracking-wider">สำเร็จด่านชีวิต</span>
+                            <h2 class="text-xl md:text-3xl font-black text-white" id="triviaTitle">ไก่ (Gallus gallus domesticus)</h2>
+                        </div>
+                    </div>
+                    <!-- Audio TTS Narrator Button -->
+                    <button id="btnReadFact" class="glass-dark px-3 py-2 rounded-xl text-xs md:text-sm text-yellow-300 hover:bg-yellow-500/20 border border-yellow-400/40 flex items-center gap-1.5 transition-all">
+                        <span>🔊</span> <span id="lblReadFact">ฟังเสียงอ่าน</span>
+                    </button>
+                </div>
+
+                <!-- Knowledge Navigation Tabs -->
+                <div class="flex bg-black/40 p-1 rounded-xl mb-4 border border-white/10 text-xs md:text-sm">
+                    <button id="tabFact" class="flex-1 py-2 rounded-lg font-semibold bg-emerald-500 text-white shadow transition-all">💡 เกร็ดวิทย์น่าทึ่ง</button>
+                    <button id="tabStages" class="flex-1 py-2 rounded-lg font-semibold text-slate-300 hover:text-white transition-all">🔍 ระยะเติบโต</button>
+                    <button id="tabEco" class="flex-1 py-2 rounded-lg font-semibold text-slate-300 hover:text-white transition-all">🌿 ระบบนิเวศ</button>
+                </div>
+
+                <!-- Tab Content 1: Fun Deep Trivia -->
+                <div id="contentFact" class="text-left bg-slate-900/60 rounded-2xl p-4 border border-white/10 overflow-y-auto flex-1 min-h-[160px] max-h-[260px] leading-relaxed text-xs md:text-sm text-slate-200">
+                    <p id="triviaText" class="whitespace-pre-line font-light">
+                        ...
+                    </p>
+                </div>
+
+                <!-- Tab Content 2: Stage Biological Breakdown -->
+                <div id="contentStages" class="hidden-screen text-left bg-slate-900/60 rounded-2xl p-4 border border-white/10 overflow-y-auto flex-1 min-h-[160px] max-h-[260px] space-y-3 text-xs md:text-sm text-slate-200">
+                    <div id="stageBreakdownList" class="space-y-2">
+                        <!-- Dynamic stage details -->
+                    </div>
+                </div>
+
+                <!-- Tab Content 3: Ecosystem & Environmental Impact -->
+                <div id="contentEco" class="hidden-screen text-left bg-slate-900/60 rounded-2xl p-4 border border-white/10 overflow-y-auto flex-1 min-h-[160px] max-h-[260px] leading-relaxed text-xs md:text-sm text-slate-200">
+                    <div class="flex items-center gap-2 text-emerald-400 font-bold mb-2">
+                        <span>🌍 ความสำคัญต่อธรรมชาติ:</span>
+                    </div>
+                    <p id="ecoText" class="whitespace-pre-line font-light">
+                        ...
+                    </p>
+                </div>
+
+                <!-- Next Level Action Button -->
+                <button id="btnNextLevel" class="mt-4 w-full py-3.5 rounded-xl font-bold text-base md:text-lg bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 shadow-lg shadow-emerald-500/30 transition-all text-white flex items-center justify-center gap-2">
+                    เข้าสู่บทเรียนด่านต่อไป ➡️
+                </button>
+            </div>
+        </div>
+
+        <!-- SCREEN D: Game Over / Science Master Certification Screen -->
+        <div id="gameOverScreen" class="hidden-screen flex flex-col items-center justify-center w-full h-full p-6 text-center z-50 relative bg-slate-950/90 backdrop-blur-2xl transition-opacity duration-700">
+            <div class="glass p-8 md:p-12 rounded-3xl max-w-xl w-full border border-yellow-400/50 shadow-[0_0_60px_rgba(250,204,21,0.25)]">
+                <div class="text-7xl mb-2 animate-bounce-slow">🏆</div>
+                <h1 class="text-3xl md:text-5xl font-black mb-1 text-transparent bg-clip-text bg-gradient-to-r from-yellow-300 via-amber-300 to-orange-400">
+                    Science Master!
+                </h1>
+                <h2 class="text-lg md:text-xl font-bold mb-6 text-slate-200">คุณเคลียร์ครบ 5 วัฏจักรชีวิตสัตว์แล้ว</h2>
+                
+                <div class="grid grid-cols-2 gap-4 mb-6">
+                    <div class="glass-card p-4 rounded-2xl border border-white/10">
+                        <div class="text-slate-400 text-xs">คะแนนวิทยาศาสตร์รวม</div>
+                        <div class="text-3xl font-black text-yellow-400" id="endScore">0</div>
+                    </div>
+                    <div class="glass-card p-4 rounded-2xl border border-white/10">
+                        <div class="text-slate-400 text-xs">เวลารวมที่ใช้</div>
+                        <div class="text-3xl font-black text-cyan-300 font-mono" id="endTime">00:00</div>
+                    </div>
+                </div>
+
+                <div class="mb-6 p-4 bg-slate-900/60 rounded-2xl border border-white/10">
+                    <div class="text-slate-300 text-xs mb-1">ระดับเหรียญรางวัลเกียรติยศ</div>
+                    <div id="endStars" class="text-4xl tracking-widest text-yellow-400 mb-1 drop-shadow-md">
+                        ★★★
+                    </div>
+                    <div id="endRankText" class="mt-1 font-extrabold text-lg md:text-xl text-purple-300">
+                        นักชีววิทยาผู้เชี่ยวชาญระดับสูง
+                    </div>
+                </div>
+
+                <button id="btnRestart" class="w-full py-4 rounded-2xl font-extrabold text-lg bg-gradient-to-r from-yellow-400 to-amber-500 text-slate-950 hover:from-yellow-300 hover:to-amber-400 shadow-[0_0_20px_rgba(250,204,21,0.4)] transition-all transform hover:scale-105 active:scale-95">
+                    🔄 เริ่มทดสอบใหม่ (Restart Lab)
+                </button>
+            </div>
+        </div>
+        
+    </div>
+
+    <!-- ================= SECTION: JAVASCRIPT ================= -->
+    <script>
+        
+        /* 
+           EXPANDED SCIENCE CONTENT: 7 Animal Life Cycles with deep facts,
+           stage biological details, and ecosystem roles.
+        */
+        const LEVELS = [
+            {
+                level: 1,
+                animal: 'ไก่',
+                scientificName: 'Gallus gallus domesticus',
+                icon: '🐔',
+                stages: ['ไข่', 'ลูกไก่', 'ไก่ตัวเต็มวัย'],
+                hint: 'สัตว์ปีกออกลูกเป็นไข่ มี 3 ระยะหลัก อาศัยบนบก',
+                trivia: '• แม่ไก่สื่อสารกับลูกไก่ตั้งแต่ลูกไก่อยู่ในไข่! ลูกไก่ตอบรับด้วยเสียงเจี๊ยบจากในเปลือกไข่\n• ลูกไก่มี "ปุ่มฟัก" (Egg Tooth) ที่ปลายปากบนสำหรับเจาะเปลือกไข่ และจะหลุดออกไปเองหลังฟัก 1-2 วัน\n• ไก่มีสายตาดีเยี่ยม แยกแยะสีสันได้ดีกว่ามนุษย์ และจดจำใบหน้าเพื่อนหรือมนุษย์ได้มากกว่า 100 หน้า',
+                stageDetails: [
+                    { stage: 'ระยะที่ 1: ไข่ (Egg)', desc: 'เปลือกไข่ประกอบด้วยแคลเซียมคาร์บอเนต มีรูพรุนนับพันให้ตัวอ่อนหายใจแลกเปลี่ยนแก๊ส ใช้เวลาฟักประมาณ 21 วัน' },
+                    { stage: 'ระยะที่ 2: ลูกไก่ (Chick)', desc: 'มีขนปุยปกคลุม ยังปรับอุณหภูมิร่างกายเองไม่ได้ดี ต้องอยู่ใกล้ชิดแม่ไก่เพื่อรับความอบอุ่น' },
+                    { stage: 'ระยะที่ 3: ไก่ตัวเต็มวัย (Adult)', desc: 'สมบูรณ์พันธุ์ สามารถออกไข่ได้ปีละ 250-300 ฟอง หงอนบนหัวช่วยระบายความร้อนของร่างกาย' }
+                ],
+                ecosystem: 'ไก่ช่วยควบคุมประชากรแมลง ศัตรูพืช และวัชพืชในธรรมชาติ อุจจาระไก่เป็นมูลสัตว์ที่มีธาตุไนโตรเจนสูง ช่วยเพิ่มความสมบูรณ์ให้แก่ดิน'
+            },
+            {
+                level: 2,
+                animal: 'กบ',
+                scientificName: 'Anura',
+                icon: '🐸',
+                stages: ['ไข่', 'ลูกอ๊อด', 'กบตัวเต็มวัย'],
+                hint: 'สัตว์ครึ่งบกครึ่งน้ำ เปลี่ยนรูปร่างแบบ Metamorphosis',
+                trivia: '• กบไม่เคย "ดื่มน้ำ" ทางปาก! แต่พวกมันดูดซึมน้ำและออกซิเจนผ่านทางผิวหนังที่เปียกชื้น\n• กบใช้ "ดวงตา" ช่วยในการกลืนอาหาร! ขณะกลืน กบจะหดลูกตาลงมาในเพดานปากเพื่อช่วยดันอาหารลงลำคอ\n• กบบางชนิดสามารถแช่แข็งตัวเองในฤดูหนาว หัวใจหยุดเต้น แล้วฟื้นคืนชีพกลับมาเมื่อฤดูสปริงมาถึง',
+                stageDetails: [
+                    { stage: 'ระยะที่ 1: ไข่ (Egg)', desc: 'วางไข่ในน้ำ มีกลุ่มวุ้นเมือกห่อหุ้ม เพื่อป้องกันไข่แห้งและป้องกันการถูกสัตว์อื่นกิน' },
+                    { stage: 'ระยะที่ 2: ลูกอ๊อด (Tadpole)', desc: 'อาศัยในน้ำ หายใจด้วยเหงือก กินตะไคร่น้ำ มีหางยาวใช้ว่ายน้ำ' },
+                    { stage: 'ระยะที่ 3: กบตัวเต็มวัย (Adult Frog)', desc: 'ขากล้ามเนื้อแข็งแรง หางหดหายไป ปอดเติบโต หายใจด้วยปอดและผิวหนัง บินจับแมลง' }
+                ],
+                ecosystem: 'กบเป็น "ตัวดรรชนีวัดความสมบูรณ์ของสิ่งแวดล้อม" (Bioindicator) เนื่องจากผิวหนังไวต่อสารพิษ และช่วยควบคุมประชากรยุงและแมลงแมลงศัตรูพืช'
+            },
+            {
+                level: 3,
+                animal: 'ผีเสื้อ',
+                scientificName: 'Rhopalocera',
+                icon: '🦋',
+                stages: ['ไข่', 'หนอน', 'ดักแด้', 'ผีเสื้อ'],
+                hint: 'มี 4 ระยะการเติบโตสมบูรณ์ ชอบกินน้ำหวานจากดอกไม้',
+                trivia: '• ผีเสื้อรับรู้รสชาติอาหารด้วย "ตุ่มรับรสที่เท้า"! เมื่อบินเกาะดอกไม้ เท้าจะชิมรสทันที\n• ภายใน "ดักแด้" ร่างกายของหนอนจะถูกย่อยสลายเป็นของเหลวเอนไซม์ แล้วสร้างอวัยวะใหม่ทั้งหมดขึ้นมาเป็นผีเสื้อ!\n• ปีกผีเสื้อไม่ได้มีสีสันจากเม็ดสีเท่านั้น แต่เกิดจากเกล็ดเล็กๆ สะท้อนแสงเป็นมุม (Structural Color)',
+                stageDetails: [
+                    { stage: 'ระยะที่ 1: ไข่ (Egg)', desc: 'ขนาดเล็กจิ๋ว วางใต้ใบไม้พืชอาหาร เพื่อความปลอดภัยจากฝนและแดด' },
+                    { stage: 'ระยะที่ 2: ตัวหนอน (Caterpillar)', desc: 'กินใบไม้อย่างหนัก ลอกคราบ 4-5 ครั้งเพื่อขยายขนาด สะสมพลังงาน' },
+                    { stage: 'ระยะที่ 3: ดักแด้ (Pupa/Chrysalis)', desc: 'อยู่นิ่งภายนอก แต่ภายในกำลังปรับเปลี่ยนโครงสร้างอวัยวะอย่างสิ้นเชิง' },
+                    { stage: 'ระยะที่ 4: ผีเสื้อตัวเต็มวัย (Adult Butterfly)', desc: 'มีปีก บินได้ มีงวงสำหรับสูบน้ำหวาน ช่วยผสมเกสรให้พืชดอก' }
+                ],
+                ecosystem: 'ผีเสื้อเป็นนักผสมเกสรพืช (Pollinator) ที่สำคัญมากต่อพืชดอกและพืชผลทางการเกษตรทั่วโลก ช่วยรักษาความหลากหลายทางชีวภาพ'
+            },
+            {
+                level: 4,
+                animal: 'ยุง',
+                scientificName: 'Culicidae',
+                icon: '🦟',
+                stages: ['ไข่', 'ลูกน้ำ', 'ตัวโม่ง', 'ยุง'],
+                hint: 'มี 4 ระยะ วางไข่ในน้ำ ตัวเมียต้องการเลือดสร้างไข่',
+                trivia: '• ยุงที่ดูดเลือดมนุษย์คือ "ยุงตัวเมีย" เท่านั้น! เพราะต้องการโปรตีนและธาตุเหล็กไปสร้างไข่ ส่วนยุงตัวผู้กินแค่น้ำหวาน\n• ยุงค้นหามนุษย์จากคาร์บอนไดออกไซด์ในลมหายใจ ความร้อน และกลิ่นเหงื่อได้ไกลกว่า 30 เมตร\n• ปีกของยุงกระพือด้วยความเร็วสูงถึง 400-600 ครั้งต่อวินาที ทำให้เกิดเสียงหึ่งๆ ที่เราได้ยิน',
+                stageDetails: [
+                    { stage: 'ระยะที่ 1: ไข่ (Egg)', desc: 'วางไข่เดี่ยวหรือเรียงเป็นแพบนผิวน้ำนิ่ง ฟักเป็นตัวใน 1-2 วัน' },
+                    { stage: 'ระยะที่ 2: ลูกน้ำ (Larva)', desc: 'ดำน้ำกินจุลินทรีย์ หายใจด้วยท่อส่งอากาศที่ท้ายลำตัว' },
+                    { stage: 'ระยะที่ 3: ตัวโม่ง (Pupa)', desc: 'รูปร่างคล้ายเครื่องหมายคำถาม ไม่กินอาหาร เคลื่อนที่ได้ไวมากหากถูกรบกวน' },
+                    { stage: 'ระยะที่ 4: ยุงตัวเต็มวัย (Adult)', desc: 'ลอกคราบออกจากตัวโม่งบนผิวน้ำ มีปีก บินออกหาอาหาร' }
+                ],
+                ecosystem: 'แม้ยุงจะเป็นพาหะนำโรค แต่ลูกน้ำยุงเป็นแหล่งอาหารหลักของปลาและสัตว์น้ำจืด ส่วนยุงตัวผู้ช่วยผสมเกสรให้พืชและดอกไม้ป่า'
+            },
+            {
+                level: 5,
+                animal: 'เต่าทะเล',
+                scientificName: 'Chelonioidea',
+                icon: '🐢',
+                stages: ['ไข่', 'ลูกเต่า', 'เต่าทะเล'],
+                hint: 'สัตว์เลื้อยคลานโบราณ มีกระดอง วางไข่บนชายหาด',
+                trivia: '• เพศของลูกเต่าทะเลกำหนดโดย "อุณหภูมิของทราย"! ทรายร้อน (>29.7°C) จะได้ลูกเต่าตัวเมีย ส่วนทรายเย็นจะได้ตัวผู้\n• เต่าทะเลตัวเมียสามารถเดินทางข้ามมหาสมุทรนับพันกิโลเมตร เพื่อกลับมาวางไข่ยัง "หาดเดิมที่มันเกิด" ได้อย่างแม่นยำด้วยคลื่นแม่เหล็กโลก\n• เต่าทะเลดำน้ำได้นานหลายชั่วโมงโดยการลดอัตราการเต้นของหัวใจเพื่อประหยัดออกซิเจน',
+                stageDetails: [
+                    { stage: 'ระยะที่ 1: ไข่ (Egg)', desc: 'แม่เต่าขุดหลุมทรายฝังไข่ 80-120 ฟอง เปลือกไข่นิ่มเหมือนลูกกอล์ฟ' },
+                    { stage: 'ระยะที่ 2: ลูกเต่า (Hatchling)', desc: 'ฟักพร้อมกันตอนกลางคืน คลานมุ่งสู่ผิวน้ำทะเลตามแสงสะท้อนของดวงจันทร์' },
+                    { stage: 'ระยะที่ 3: เต่าทะเลตัวเต็มวัย (Adult)', desc: 'เติบโตในมหาสมุทร ใช้เวลา 20-30 ปีกว่าจะพร้อมเจริญพันธุ์' }
+                ],
+                ecosystem: 'เต่าหญ้าและเต่าตนุช่วยกินหญ้าทะเล รักษาสมดุลของแปลงหญ้าทะเล ส่วนเต่ากระช่วยกินฟองน้ำทะเล รักษาสมดุลของแนวปะการัง'
+            }
+        ];
+
+        // Global State Structure
+        const state = {
+            currentLevelIdx: 0,
+            currentStageIdx: 0,
+            score: 0,
+            combo: 0,
+            lastCorrectTime: 0,
+            elapsedSeconds: 0,
+            timerInterval: null,
+            status: 'START',      // START, PLAYING, TRIVIA, GAMEOVER
+            particles: [],
+            speechRecognition: null,
+            isSpeechActive: false,
+            isAudioMuted: false,
+            isSpeakingTTS: false
+        };
+
+        // DOM Element Registry
+        const screens = {
+            start: document.getElementById('startScreen'),
+            game: document.getElementById('gameScreen'),
+            trivia: document.getElementById('triviaScreen'),
+            end: document.getElementById('gameOverScreen')
+        };
+
+        const ui = {
+            levelNum: document.getElementById('uiLevelNum'),
+            animalName: document.getElementById('uiAnimalName'),
+            animalIcon: document.getElementById('uiAnimalIcon'),
+            timer: document.getElementById('uiTimer'),
+            score: document.getElementById('uiScore'),
+            combo: document.getElementById('uiCombo'),
+            hint: document.getElementById('uiHint'),
+            sequenceContainer: document.getElementById('sequenceContainer'),
+            feedback: document.getElementById('feedbackText'),
+            micIndicator: document.getElementById('micIndicator'),
+            micStatus: document.getElementById('micStatusText'),
+            fallback: document.getElementById('fallbackButtons'),
+            btnAudio: document.getElementById('btnToggleAudio')
+        };
+
+        const triviaUi = {
+            icon: document.getElementById('triviaIcon'),
+            title: document.getElementById('triviaTitle'),
+            text: document.getElementById('triviaText'),
+            stageList: document.getElementById('stageBreakdownList'),
+            ecoText: document.getElementById('ecoText'),
+            btnRead: document.getElementById('btnReadFact'),
+            lblRead: document.getElementById('lblReadFact'),
+            tabs: {
+                fact: document.getElementById('tabFact'),
+                stages: document.getElementById('tabStages'),
+                eco: document.getElementById('tabEco')
+            },
+            contents: {
+                fact: document.getElementById('contentFact'),
+                stages: document.getElementById('contentStages'),
+                eco: document.getElementById('contentEco')
+            }
+        };
+
+        const endUi = {
+            score: document.getElementById('endScore'),
+            time: document.getElementById('endTime'),
+            stars: document.getElementById('endStars'),
+            rank: document.getElementById('endRankText')
+        };
+
+        /**
+         * AUDIO MANAGER (Synthesized Sound FX and Background Music via Tone.js)
+         */
+        const audio = {
+            bgmSynth: null,
+            bgmSequence: null,
+            sfxSynth: null,
+            initialized: false,
+
+            init: function() {
+                if(this.initialized) return;
+                
+                // Synth for Sound Effects
+                this.sfxSynth = new Tone.PolySynth(Tone.Synth, {
+                    oscillator: { type: "sine" },
+                    envelope: { attack: 0.02, decay: 0.15, sustain: 0.1, release: 0.8 }
+                }).toDestination();
+                this.sfxSynth.volume.value = -6;
+
+                // Synth for Soft Background Music
+                this.bgmSynth = new Tone.PolySynth(Tone.Synth, {
+                    oscillator: { type: "triangle" },
+                    envelope: { attack: 0.05, decay: 0.25, sustain: 0.15, release: 0.6 }
+                }).toDestination();
+                this.bgmSynth.volume.value = -22;
+
+                // BGM Pattern (Calm Pentatonic Harmony)
+                const melody = ["C4", "G4", "A4", "E4", "F4", "C5", "G4", "D4"];
+                this.bgmSequence = new Tone.Sequence((time, note) => {
+                    this.bgmSynth.triggerAttackRelease(note, "8n", time);
+                }, melody, "4n");
+
+                Tone.Transport.bpm.value = 110;
+                this.initialized = true;
+            },
+
+            startBGM: function() {
+                if(!this.initialized || state.isAudioMuted) return;
+                Tone.Transport.start();
+                this.bgmSequence.start(0);
+            },
+
+            stopBGM: function() {
+                if(this.bgmSequence) this.bgmSequence.stop();
+                Tone.Transport.stop();
+            },
+
+            playClick: function() {
+                if(!this.initialized || state.isAudioMuted) return;
+                this.sfxSynth.triggerAttackRelease("E5", "32n");
+            },
+
+            playCorrect: function() {
+                if(!this.initialized || state.isAudioMuted) return;
+                const now = Tone.now();
+                this.sfxSynth.triggerAttackRelease("C5", "16n", now);
+                this.sfxSynth.triggerAttackRelease("E5", "16n", now + 0.08);
+                this.sfxSynth.triggerAttackRelease("G5", "8n", now + 0.16);
+            },
+
+            playWrong: function() {
+                if(!this.initialized || state.isAudioMuted) return;
+                const now = Tone.now();
+                this.sfxSynth.triggerAttackRelease("Eb3", "8n", now);
+                this.sfxSynth.triggerAttackRelease("C3", "4n", now + 0.12);
+            },
+
+            playLevelComplete: function() {
+                if(!this.initialized || state.isAudioMuted) return;
+                const now = Tone.now();
+                this.sfxSynth.triggerAttackRelease("G4", "8n", now);
+                this.sfxSynth.triggerAttackRelease("C5", "8n", now + 0.12);
+                this.sfxSynth.triggerAttackRelease("E5", "8n", now + 0.24);
+                this.sfxSynth.triggerAttackRelease("G5", "2n", now + 0.36);
+            },
+
+            playVictory: function() {
+                if(!this.initialized || state.isAudioMuted) return;
+                const now = Tone.now();
+                const notes = ["C5", "D5", "E5", "G5", "A5", "C6"];
+                notes.forEach((note, i) => {
+                    this.sfxSynth.triggerAttackRelease(note, "8n", now + (i * 0.12));
+                });
+            },
+            
+            toggleMute: function() {
+                state.isAudioMuted = !state.isAudioMuted;
+                if(state.isAudioMuted) {
+                    this.stopBGM();
+                    ui.btnAudio.innerText = "🔇";
+                } else {
+                    if(state.status === 'PLAYING') this.startBGM();
+                    ui.btnAudio.innerText = "🔊";
+                    this.playClick();
+                }
+            }
+        };
+
+        ui.btnAudio.addEventListener('click', () => audio.toggleMute());
+
+        // Camera AR Background Initialization
+        async function initCamera() {
+            const video = document.getElementById('cameraFeed');
+            try {
+                const stream = await navigator.mediaDevices.getUserMedia({ 
+                    video: { facingMode: 'environment' } 
+                });
+                video.srcObject = stream;
+            } catch (err) {
+                console.warn("Camera fallback triggered:", err);
+            }
+        }
+
+        // Web Speech API Voice Recognition (Thai Language)
+        function initSpeech() {
+            const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+            if (!SpeechRecognition) {
+                ui.micStatus.innerText = "เบราว์เซอร์ไม่รองรับเสียง (ใช้ปุ่มแทน)";
+                ui.micIndicator.className = "w-3.5 h-3.5 rounded-full bg-slate-500";
+                return;
+            }
+
+            state.speechRecognition = new SpeechRecognition();
+            state.speechRecognition.lang = 'th-TH';
+            state.speechRecognition.continuous = true;
+            state.speechRecognition.interimResults = false;
+
+            state.speechRecognition.onresult = (event) => {
+                const lastIdx = event.results.length - 1;
+                const transcript = event.results[lastIdx][0].transcript.trim();
+                handleInput(transcript);
+            };
+
+            state.speechRecognition.onstart = () => {
+                state.isSpeechActive = true;
+                ui.micIndicator.className = "w-3.5 h-3.5 rounded-full bg-emerald-400 animate-pulse";
+                ui.micStatus.innerText = "กำลังฟังเสียงตอบ (พูดชื่อระยะได้เลย)...";
+            };
+
+            state.speechRecognition.onerror = (event) => {
+                if(event.error === 'not-allowed') {
+                    ui.micStatus.innerText = "ไมโครโฟนถูกบล็อค (ใช้ปุ่มแทน)";
+                    ui.micIndicator.className = "w-3.5 h-3.5 rounded-full bg-red-500";
+                }
+            };
+
+            state.speechRecognition.onend = () => {
+                state.isSpeechActive = false;
+                if (state.status === 'PLAYING' && state.speechRecognition) {
+                    try { state.speechRecognition.start(); } catch(e){}
+                } else {
+                    ui.micIndicator.className = "w-3.5 h-3.5 rounded-full bg-slate-500";
+                    ui.micStatus.innerText = "ไมโครโฟนหยุดทำงาน";
+                }
+            };
+        }
+
+        function startSpeech() {
+            if (state.speechRecognition && !state.isSpeechActive) {
+                try { state.speechRecognition.start(); } catch(e) {}
+            }
+        }
+
+        function stopSpeech() {
+            if (state.speechRecognition) {
+                state.speechRecognition.stop();
+            }
+        }
+
+        document.getElementById('micStatusContainer').addEventListener('click', () => {
+            if(state.status === 'PLAYING') {
+                audio.playClick();
+                startSpeech();
+            }
+        });
+
+        /**
+         * Web Speech Synthesis (Text-to-Speech for Thai Lessons)
+         */
+        function toggleTTSNarrator() {
+            if (!('speechSynthesis' in window)) {
+                alert("เบราว์เซอร์นี้ไม่รองรับระบบอ่านเสียงบรรยาย");
+                return;
+            }
+
+            if (window.speechSynthesis.speaking) {
+                window.speechSynthesis.cancel();
+                state.isSpeakingTTS = false;
+                triviaUi.lblRead.innerText = "ฟังเสียงอ่าน";
+                return;
+            }
+
+            const currentLevel = LEVELS[state.currentLevelIdx];
+            let textToRead = `ด่าน ${currentLevel.animal}. ${currentLevel.trivia.replace(/•/g, '')}`;
+
+            const utterance = new SpeechSynthesisUtterance(textToRead);
+            utterance.lang = 'th-TH';
+            utterance.rate = 0.95;
+
+            utterance.onstart = () => {
+                state.isSpeakingTTS = true;
+                triviaUi.lblRead.innerText = "หยุดอ่านเสียง";
+            };
+
+            utterance.onend = () => {
+                state.isSpeakingTTS = false;
+                triviaUi.lblRead.innerText = "ฟังเสียงอ่าน";
+            };
+
+            utterance.onerror = () => {
+                state.isSpeakingTTS = false;
+                triviaUi.lblRead.innerText = "ฟังเสียงอ่าน";
+            };
+
+            window.speechSynthesis.speak(utterance);
+        }
+
+        triviaUi.btnRead.addEventListener('click', toggleTTSNarrator);
+
+        // Timer Logic
+        function startTimer() {
+            if(state.timerInterval) clearInterval(state.timerInterval);
+            state.timerInterval = setInterval(() => {
+                if (state.status === 'PLAYING') {
+                    state.elapsedSeconds++;
+                    const m = String(Math.floor(state.elapsedSeconds / 60)).padStart(2, '0');
+                    const s = String(state.elapsedSeconds % 60).padStart(2, '0');
+                    ui.timer.innerText = `${m}:${s}`;
+                }
+            }, 1000);
+        }
+
+        async function startGame() {
+            await Tone.start();
+            audio.init();
+            
+            initCamera();
+            initSpeech();
+            
+            state.status = 'PLAYING';
+            state.currentLevelIdx = 0;
+            state.score = 0;
+            state.combo = 0;
+            state.elapsedSeconds = 0;
+            updateScoreUI();
+            audio.startBGM();
+            
+            screens.start.classList.add('hidden-screen');
+            screens.trivia.classList.add('hidden-screen');
+            screens.end.classList.add('hidden-screen');
+            screens.game.classList.remove('hidden-screen');
+
+            startTimer();
+            loadLevel();
+        }
+
+        function loadLevel() {
+            state.status = 'PLAYING';
+            const levelData = LEVELS[state.currentLevelIdx];
+            state.currentStageIdx = 0;
+            
+            // HUD Refresh
+            ui.levelNum.innerText = `${state.currentLevelIdx + 1}/${LEVELS.length}`;
+            ui.animalName.innerText = levelData.animal;
+            ui.animalIcon.innerText = levelData.icon;
+            ui.hint.innerText = levelData.hint;
+            
+            // Sequence Slot Boxes
+            ui.sequenceContainer.innerHTML = '';
+            
+            levelData.stages.forEach((stage, idx) => {
+                if (idx > 0) {
+                    const arrow = document.createElement('div');
+                    arrow.className = 'text-base md:text-2xl text-cyan-300/50 px-0.5';
+                    arrow.innerText = '➔';
+                    ui.sequenceContainer.appendChild(arrow);
+                }
+
+                const box = document.createElement('div');
+                box.id = `box-${idx}`;
+                box.className = `glass w-20 h-20 md:w-28 md:h-28 flex flex-col items-center justify-center rounded-2xl transition-all duration-300 transform ${idx === 0 ? 'border-yellow-400 bg-white/20 shadow-[0_0_20px_rgba(250,204,21,0.5)] scale-105' : 'opacity-40'}`;
+                box.innerHTML = `
+                    <span class="text-[10px] md:text-xs text-slate-300 mb-1">ระยะที่ ${idx + 1}</span>
+                    <span class="text-base md:text-lg font-bold text-white">?</span>
+                `;
+                ui.sequenceContainer.appendChild(box);
+            });
+
+            renderFallbackButtons(levelData);
+            startSpeech();
+        }
+
+        function renderFallbackButtons(levelData) {
+            ui.fallback.innerHTML = '';
+            let options = [...levelData.stages];
+            options.sort(() => Math.random() - 0.5);
+
+            options.forEach(opt => {
+                const btn = document.createElement('button');
+                btn.className = 'px-4 py-2 bg-cyan-500/20 hover:bg-cyan-400/40 border border-cyan-300/40 rounded-xl text-xs md:text-sm font-bold text-white transition-all transform hover:scale-105 active:scale-95 shadow-md';
+                btn.innerText = opt;
+                btn.onclick = () => {
+                    audio.playClick();
+                    handleInput(opt);
+                };
+                ui.fallback.appendChild(btn);
+            });
+        }
+
+        // Input Evaluator
+        function handleInput(inputStr) {
+            if (state.status !== 'PLAYING') return;
+
+            const levelData = LEVELS[state.currentLevelIdx];
+            const expectedWord = levelData.stages[state.currentStageIdx];
+            
+            // Loose String Match for Thai Voice Input
+            if (inputStr.includes(expectedWord) || expectedWord.includes(inputStr)) {
+                // Correct Answer
+                audio.playCorrect();
+                const box = document.getElementById(`box-${state.currentStageIdx}`);
+                box.innerHTML = `
+                    <span class="text-[10px] md:text-xs text-emerald-200 mb-1">ระยะที่ ${state.currentStageIdx + 1}</span>
+                    <span class="text-sm md:text-base font-extrabold text-white">${expectedWord}</span>
+                `;
+                box.className = 'glass bg-emerald-500/50 w-20 h-20 md:w-28 md:h-28 flex flex-col items-center justify-center rounded-2xl transition-all duration-300 transform scale-100 border-emerald-400 shadow-[0_0_20px_rgba(52,211,153,0.5)]';
+                
+                state.currentStageIdx++;
+                processCorrectAnswer();
+                
+                if (state.currentStageIdx >= levelData.stages.length) {
+                    setTimeout(() => showLevelComplete(), 900);
+                } else {
+                    const nextBox = document.getElementById(`box-${state.currentStageIdx}`);
+                    nextBox.className = 'glass w-20 h-20 md:w-28 md:h-28 flex flex-col items-center justify-center rounded-2xl transition-all duration-300 transform border-yellow-400 bg-white/20 shadow-[0_0_20px_rgba(250,204,21,0.5)] scale-105 opacity-100';
+                }
+            } else {
+                // Incorrect
+                audio.playWrong();
+                state.combo = 0;
+                ui.combo.style.opacity = 0;
+                showFeedback(`ยังไม่ถูกต้อง ("${inputStr}") ลองฟังคำใบ้ดูนะ`, "text-red-400");
+            }
+        }
+
+        function processCorrectAnswer() {
+            const now = Date.now();
+            if (now - state.lastCorrectTime < 7000) state.combo++;
+            else state.combo = 1;
+            state.lastCorrectTime = now;
+
+            const baseScore = 200;
+            const earned = baseScore * state.combo;
+            state.score += earned;
+
+            updateScoreUI();
+            showFeedback(`ถูกต้อง! +${earned}`, "text-emerald-300");
+            spawnParticles(window.innerWidth / 2, window.innerHeight / 2, 45);
+        }
+
+        function updateScoreUI() {
+            ui.score.innerText = state.score;
+            if (state.combo > 1) {
+                ui.combo.innerText = `Combo x${state.combo}!`;
+                ui.combo.style.opacity = 1;
+            }
+        }
+
+        function showFeedback(msg, colorClass) {
+            ui.feedback.innerText = msg;
+            ui.feedback.className = `mt-4 text-base md:text-xl font-bold transition-all duration-300 drop-shadow-md px-4 py-1.5 rounded-full glass-dark ${colorClass}`;
+            ui.feedback.style.opacity = 1;
+            setTimeout(() => { ui.feedback.style.opacity = 0; }, 2200);
+        }
+
+        // Scientific Knowledge Modal
+        function showLevelComplete() {
+            state.status = 'TRIVIA';
+            stopSpeech();
+            audio.playLevelComplete();
+            
+            const levelData = LEVELS[state.currentLevelIdx];
+            triviaUi.icon.innerText = levelData.icon;
+            triviaUi.title.innerText = `${levelData.animal} (${levelData.scientificName})`;
+            triviaUi.text.innerText = levelData.trivia;
+            triviaUi.ecoText.innerText = levelData.ecosystem;
+
+            // Render Stage Breakdown
+            triviaUi.stageList.innerHTML = '';
+            levelData.stageDetails.forEach(item => {
+                const div = document.createElement('div');
+                div.className = 'bg-slate-800/60 p-3 rounded-xl border border-white/5';
+                div.innerHTML = `
+                    <div class="font-bold text-yellow-300 text-xs md:text-sm mb-1">${item.stage}</div>
+                    <div class="text-slate-300 text-xs leading-relaxed font-light">${item.desc}</div>
+                `;
+                triviaUi.stageList.appendChild(div);
+            });
+
+            // Default Tab
+            switchTab('fact');
+            
+            screens.game.classList.add('hidden-screen');
+            screens.trivia.classList.remove('hidden-screen');
+            
+            spawnParticles(window.innerWidth/2, window.innerHeight/3, 70);
+        }
+
+        function switchTab(tabName) {
+            ['fact', 'stages', 'eco'].forEach(t => {
+                if(t === tabName) {
+                    triviaUi.tabs[t].className = 'flex-1 py-2 rounded-lg font-semibold bg-emerald-500 text-white shadow transition-all';
+                    triviaUi.contents[t].classList.remove('hidden-screen');
+                } else {
+                    triviaUi.tabs[t].className = 'flex-1 py-2 rounded-lg font-semibold text-slate-300 hover:text-white transition-all';
+                    triviaUi.contents[t].classList.add('hidden-screen');
+                }
+            });
+            audio.playClick();
+        }
+
+        triviaUi.tabs.fact.addEventListener('click', () => switchTab('fact'));
+        triviaUi.tabs.stages.addEventListener('click', () => switchTab('stages'));
+        triviaUi.tabs.eco.addEventListener('click', () => switchTab('eco'));
+
+        function proceedToNextLevel() {
+            if (window.speechSynthesis) window.speechSynthesis.cancel();
+            audio.playClick();
+            screens.trivia.classList.add('hidden-screen');
+            state.currentLevelIdx++;
+            
+            if (state.currentLevelIdx >= LEVELS.length) {
+                triggerGameOver();
+            } else {
+                screens.game.classList.remove('hidden-screen');
+                loadLevel();
+            }
+        }
+
+        function triggerGameOver() {
+            state.status = 'GAMEOVER';
+            clearInterval(state.timerInterval);
+            stopSpeech();
+            audio.stopBGM();
+            setTimeout(() => audio.playVictory(), 200);
+
+            let stars = 1;
+            if (state.score >= 2500 && state.elapsedSeconds < 240) stars = 3;
+            else if (state.score >= 1500 || state.elapsedSeconds < 360) stars = 2;
+
+            endUi.score.innerText = state.score;
+            const m = String(Math.floor(state.elapsedSeconds / 60)).padStart(2, '0');
+            const s = String(state.elapsedSeconds % 60).padStart(2, '0');
+            endUi.time.innerText = `${m}:${s}`;
+            
+            endUi.stars.innerHTML = '';
+            for(let i=0; i<3; i++) {
+                if(i < stars) endUi.stars.innerHTML += '<span class="text-yellow-400 drop-shadow-md">★</span>';
+                else endUi.stars.innerHTML += '<span class="text-slate-600">☆</span>';
+            }
+
+            const ranks = [
+                "นักสำรวจธรรมชาติตัวน้อย",
+                "นักชีววิทยาฝึกหัดยอดเยี่ยม",
+                "ปรมาจารย์วัฏจักรชีวิตและระบบนิเวศ! 👑"
+            ];
+            endUi.rank.innerText = ranks[stars - 1];
+
+            screens.game.classList.add('hidden-screen');
+            screens.end.classList.remove('hidden-screen');
+
+            spawnParticles(window.innerWidth/2, window.innerHeight/2, 180);
+        }
+
+        // Particle FX Animation Engine
+        const canvas = document.getElementById('arCanvas');
+        const ctx = canvas.getContext('2d');
+
+        function resizeCanvas() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        }
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+
+        class Particle {
+            constructor(x, y) {
+                this.x = x;
+                this.y = y;
+                const angle = Math.random() * Math.PI * 2;
+                const speed = Math.random() * 7 + 2;
+                this.vx = Math.cos(angle) * speed;
+                this.vy = Math.sin(angle) * speed;
+                this.life = 1.0;
+                this.decay = Math.random() * 0.02 + 0.015;
+                const colors = ['#34D399', '#38BDF8', '#FBBF24', '#F472B6', '#A78BFA'];
+                this.color = colors[Math.floor(Math.random() * colors.length)];
+                this.size = Math.random() * 5 + 3;
+            }
+            update() {
+                this.x += this.vx;
+                this.y += this.vy;
+                this.vy += 0.12; // Gravity
+                this.life -= this.decay;
+            }
+            draw(ctx) {
+                ctx.globalAlpha = Math.max(0, this.life);
+                ctx.fillStyle = this.color;
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+                ctx.fill();
+            }
+        }
+
+        function spawnParticles(x, y, count) {
+            for(let i=0; i<count; i++) {
+                state.particles.push(new Particle(x, y));
+            }
+        }
+
+        function drawLoop() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            for (let i = state.particles.length - 1; i >= 0; i--) {
+                const p = state.particles[i];
+                p.update();
+                p.draw(ctx);
+                if (p.life <= 0) state.particles.splice(i, 1);
+            }
+            ctx.globalAlpha = 1.0;
+            requestAnimationFrame(drawLoop);
+        }
+        
+        requestAnimationFrame(drawLoop);
+
+        // Core UI Event Handlers
+        document.getElementById('btnStartGame').addEventListener('click', startGame);
+        document.getElementById('btnNextLevel').addEventListener('click', proceedToNextLevel);
+        document.getElementById('btnRestart').addEventListener('click', startGame);
+
+    </script>
+</body>
+</html>
